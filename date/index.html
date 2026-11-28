@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AD to BS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&family=Noto+Serif+Devanagari:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F6F6F4; --ink:#16181D; --mute:#8B8F97; --line:#DCDDDA; --accent:#B3202F;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#101114; --ink:#F1F1EE; --mute:#7C808A; --line:#2A2C32; --accent:#E2586A; color-scheme:dark}
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:"Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:clamp(2rem,7vh,5rem); text-align:center; padding-inline:1.5rem;
+}
+input{
+  font:inherit; font-size:clamp(1.5rem,4vw,2.5rem); font-weight:400; letter-spacing:.01em;
+  color:var(--ink); background:transparent; border:0; border-bottom:1px solid var(--line);
+  padding:.4rem .2rem; text-align:center; outline:none; width:min(100%,18ch);
+  transition:border-color .25s;
+}
+input:focus-visible{border-color:var(--accent)}
+input::-webkit-calendar-picker-indicator{opacity:.45;cursor:pointer;margin-left:.6rem}
+input::-webkit-calendar-picker-indicator:hover{opacity:1}
+.bs{
+  font-family:"Noto Serif Devanagari","Inter Tight",serif; font-weight:300;
+  line-height:1.05; cursor:pointer; background:none; border:0; color:inherit;
+  padding:0; -webkit-tap-highlight-color:transparent;
+}
+.bs:focus-visible{outline:2px solid var(--accent);outline-offset:.5rem}
+.d{display:block;font-size:clamp(7rem,28vw,17rem);letter-spacing:-.02em}
+.m{display:block;font-size:clamp(2.2rem,8vw,5rem);font-weight:400;margin-top:.1em}
+.en{margin-top:1.4rem;font-size:clamp(1rem,2vw,1.25rem);color:var(--mute);min-height:1.5em}
+.en.err{color:var(--accent)}
+main{display:flex;flex-direction:column;align-items:center}
+#out.swap{animation:in .45s cubic-bezier(.2,.7,.2,1)}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#out.swap{animation:none}}
+</style>
+</head>
+<body>
+<input id="date" type="date" aria-label="Date in AD">
+<main>
+  <button class="bs" id="out" aria-live="polite" title="Copy">
+    <span class="d" id="d">–</span>
+    <span class="m" id="m"></span>
+  </button>
+  <p class="en" id="en"></p>
+</main>
+
+<script>
+// Days in each month of BS years 2000–2090 (index 0 = 2000)
+const Y0 = 2000;
+const DATA = [
+[30,32,31,32,31,30,30,30,29,30,29,31],[31,31,32,31,31,31,30,29,30,29,30,30],[31,31,32,32,31,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],
+[30,32,31,32,31,30,30,30,29,30,29,31],[31,31,32,31,31,31,30,29,30,29,30,30],[31,31,32,32,31,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],
+[31,31,31,32,31,31,29,30,30,29,29,31],[31,31,32,31,31,31,30,29,30,29,30,30],[31,31,32,32,31,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],
+[31,31,31,32,31,31,29,30,30,29,30,30],[31,31,32,31,31,31,30,29,30,29,30,30],[31,31,32,32,31,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],
+[31,31,31,32,31,31,29,30,30,29,30,30],[31,31,32,31,31,31,30,29,30,29,30,30],[31,32,31,32,31,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],
+[31,31,31,32,31,31,30,29,30,29,30,30],[31,31,32,31,31,31,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,30],[31,32,31,32,31,30,30,30,29,30,29,31],
+[31,31,31,32,31,31,30,29,30,29,30,30],[31,31,32,31,31,31,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],[30,32,31,32,31,30,30,30,29,30,29,31],
+[31,31,32,31,31,31,30,29,30,29,30,30],[31,31,32,31,32,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],[30,32,31,32,31,30,30,30,29,30,29,31],
+[31,31,32,31,31,31,30,29,30,29,30,30],[31,31,32,32,31,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],[30,32,31,32,31,31,29,30,30,29,29,31],
+[31,31,32,31,31,31,30,29,30,29,30,30],[31,31,32,32,31,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],[31,31,31,32,31,31,29,30,30,29,30,30],
+[31,31,32,31,31,31,30,29,30,29,30,30],[31,31,32,32,31,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],[31,31,31,32,31,31,29,30,30,29,30,30],
+[31,31,32,31,31,31,30,29,30,29,30,30],[31,32,31,32,31,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],[31,31,31,32,31,31,30,29,30,29,30,30],
+[31,31,32,31,31,31,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,30],[31,32,31,32,31,30,30,30,29,30,29,31],[31,31,31,32,31,31,30,29,30,29,30,30],
+[31,31,32,31,31,31,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,30],[31,32,31,32,31,30,30,30,29,30,29,31],[31,31,32,31,31,31,30,29,30,29,30,30],
+[31,31,32,31,32,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],[30,32,31,32,31,30,30,30,29,30,29,31],[31,31,32,31,31,31,30,29,30,29,30,30],
+[31,31,32,32,31,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],[30,32,31,32,31,31,29,30,29,30,29,31],[31,31,32,31,31,31,30,29,30,29,30,30],
+[31,31,32,32,31,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],[31,31,31,32,31,31,29,30,30,29,29,31],[31,31,32,31,31,31,30,29,30,29,30,30],
+[31,31,32,32,31,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],[31,31,31,32,31,31,29,30,30,29,30,30],[31,31,32,31,31,31,30,29,30,29,30,30],
+[31,32,31,32,31,30,30,29,30,29,30,30],[31,32,31,32,31,30,30,30,29,29,30,31],[31,31,31,32,31,31,30,29,30,29,30,30],[31,31,32,31,31,31,30,29,30,29,30,30],
+[31,32,31,32,31,30,30,30,29,29,30,30],[31,32,31,32,31,30,30,30,29,30,29,31],[31,31,31,32,31,31,30,29,30,29,30,30],[31,31,32,31,31,31,30,29,30,29,30,30],
+[31,32,31,32,31,30,30,30,29,29,30,30],[31,31,32,32,31,30,30,30,29,30,30,30],[30,32,31,32,31,30,30,30,29,30,30,30],[31,31,32,31,31,30,30,30,29,30,30,30],
+[31,31,32,31,31,30,30,30,29,30,30,30],[31,32,31,32,30,31,30,30,29,30,30,30],[30,32,31,32,31,30,30,30,29,30,30,30],[31,31,32,31,31,31,30,30,29,30,30,30],
+[30,31,32,32,30,31,30,30,29,30,30,30],[30,32,31,32,31,30,30,30,29,30,30,30],[30,32,31,32,31,30,30,30,29,30,30,30]
+];
+const MONTHS = ["Baisakh","Jestha","Ashadh","Shrawan","Bhadra","Ashwin","Kartik","Mangsir","Poush","Magh","Falgun","Chaitra"];
+const MONTHS_NE = ["बैशाख","जेठ","असार","श्रावण","भदौ","आश्विन","कार्तिक","मंसिर","पौष","माघ","फाल्गुन","चैत्र"];
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const DAYS_NE = ["आइतबार","सोमबार","मंगलबार","बुधबार","बिहीबार","शुक्रबार","शनिबार"];
+
+const BASE = Date.UTC(1943, 3, 14);            // 1 Baisakh 2000 BS
+const DAY_MS = 86400000;
+const TOTAL = DATA.reduce((s, y) => s + y.reduce((a, b) => a + b, 0), 0);
+const ne = n => String(n).replace(/\d/g, c => "०१२३४५६७८९"[c]);
+
+function toBS(y, m, d) {
+  let n = Math.round((Date.UTC(y, m - 1, d) - BASE) / DAY_MS);
+  if (n < 0 || n >= TOTAL) return null;
+  let yi = 0;
+  while (n >= DATA[yi].reduce((a, b) => a + b, 0)) n -= DATA[yi++].reduce((a, b) => a + b, 0);
+  let mi = 0;
+  while (n >= DATA[yi][mi]) n -= DATA[yi][mi++];
+  return { y: Y0 + yi, m: mi, d: n + 1 };
+}
+
+const $ = id => document.getElementById(id);
+const input = $("date"), out = $("out"), enEl = $("en");
+
+const iso = t => new Date(t).toISOString().slice(0, 10);
+input.min = iso(BASE);
+input.max = iso(BASE + (TOTAL - 1) * DAY_MS);
+
+function render() {
+  const v = input.value;
+  enEl.classList.remove("err");
+  if (!v) { $("d").textContent = "–"; $("m").textContent = ""; enEl.textContent = ""; return; }
+  const [y, m, d] = v.split("-").map(Number);
+  const r = toBS(y, m, d);
+  if (!r) {
+    $("d").textContent = "–"; $("m").textContent = "";
+    enEl.textContent = input.min.slice(0, 4) + " to " + input.max.slice(0, 4);
+    enEl.classList.add("err");
+    return;
+  }
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  $("d").textContent = ne(r.d);
+  $("m").textContent = MONTHS_NE[r.m] + " " + ne(r.y);
+  enEl.textContent = DAYS[wd] + ", " + r.d + " " + MONTHS[r.m] + " " + r.y;
+  out.dataset.copy = r.y + "-" + String(r.m + 1).padStart(2, "0") + "-" + String(r.d).padStart(2, "0");
+  out.classList.remove("swap"); void out.offsetWidth; out.classList.add("swap");
+}
+
+out.addEventListener("click", async () => {
+  const text = out.dataset.copy;
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    const prev = enEl.textContent;
+    enEl.textContent = "Copied";
+    setTimeout(() => { if (enEl.textContent === "Copied") enEl.textContent = prev; }, 1200);
+  } catch (e) {}
+});
+
+input.addEventListener("input", render);
+const t = new Date();
+input.value = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+render();
+</script>
+</body>
+</html>
